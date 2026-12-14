@@ -1,0 +1,6 @@
+{
+  "name": "Folio & Frame",
+  "description": "An 18+ dating community built around shared favorite books, films, daily-life rhythms, thoughtful icebreakers, and mutual recommendations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

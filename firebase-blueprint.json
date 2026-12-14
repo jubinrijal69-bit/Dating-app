@@ -1,0 +1,340 @@
+{
+  "entities": {
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Public 18+ dating profile containing literary, cinema, and daily-life compatibility attributes without PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "age": {
+          "type": "integer",
+          "description": "Verified adult age (18 to 120)."
+        },
+        "city": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "gender": {
+          "type": "string",
+          "enum": ["woman", "man", "non-binary", "prefer-not-to-say"]
+        },
+        "lookingFor": {
+          "type": "string",
+          "enum": ["women", "men", "everyone"]
+        },
+        "bio": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 400
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "favoriteBooks": {
+          "type": "array",
+          "description": "Up to 10 favorite book titles."
+        },
+        "bookGenres": {
+          "type": "array",
+          "description": "Up to 8 preferred literary genres."
+        },
+        "favoriteMovies": {
+          "type": "array",
+          "description": "Up to 10 favorite film titles."
+        },
+        "movieGenres": {
+          "type": "array",
+          "description": "Up to 8 preferred film genres."
+        },
+        "dailyHabits": {
+          "type": "object",
+          "description": "Structured daily-life preferences (sleepSchedule, coffeeOrTea, weekendVibe, socialBattery, cookingStyle, readingPace)."
+        },
+        "icebreakers": {
+          "type": "array",
+          "description": "Up to 6 answered icebreaker prompts."
+        },
+        "isAdultConfirmed": {
+          "type": "boolean",
+          "description": "Explicitly confirms the member is 18 or older."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "age",
+        "city",
+        "gender",
+        "lookingFor",
+        "bio",
+        "photoUrl",
+        "favoriteBooks",
+        "bookGenres",
+        "favoriteMovies",
+        "movieGenres",
+        "dailyHabits",
+        "icebreakers",
+        "isAdultConfirmed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PrivateUserInfo": {
+      "title": "PrivateUserInfo",
+      "description": "Owner-only PII record storing verified email and date of birth for 18+ compliance.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "birthDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^(19[0-9]{2}|200[0-8])-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+        },
+        "isAdultConfirmed": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "birthDate",
+        "isAdultConfirmed",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Swipe": {
+      "title": "Swipe",
+      "description": "Directed like or pass decision between two 18+ profiles.",
+      "type": "object",
+      "properties": {
+        "fromUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "toUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "decision": {
+          "type": "string",
+          "enum": ["like", "pass"]
+        },
+        "compatibilityScore": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "fromUid",
+        "toUid",
+        "decision",
+        "compatibilityScore",
+        "createdAt"
+      ]
+    },
+    "Match": {
+      "title": "Match",
+      "description": "Mutual connection between two verified 18+ profiles.",
+      "type": "object",
+      "properties": {
+        "matchId": {
+          "type": "string",
+          "maxLength": 260,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "userA": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "userB": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "compatibilityScore": {
+          "type": "integer"
+        },
+        "sharedHighlights": {
+          "type": "array",
+          "description": "Up to 12 shared books, films, and daily habits."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastMessageAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "matchId",
+        "userA",
+        "userB",
+        "compatibilityScore",
+        "sharedHighlights",
+        "createdAt",
+        "lastMessageAt"
+      ]
+    },
+    "Recommendation": {
+      "title": "Recommendation",
+      "description": "Personal book, movie, or daily-life recommendation sent from one member to another.",
+      "type": "object",
+      "properties": {
+        "fromUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "toUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["book", "movie", "daily_life"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "creatorOrContext": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "status": {
+          "type": "string",
+          "enum": ["sent", "saved", "loved"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "fromUid",
+        "toUid",
+        "category",
+        "title",
+        "creatorOrContext",
+        "note",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MatchMessage": {
+      "title": "MatchMessage",
+      "description": "Chat message inside an active match thread.",
+      "type": "object",
+      "properties": {
+        "senderId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 800
+        },
+        "contextTag": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "senderId",
+        "text",
+        "contextTag",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Verified 18+ public dating profiles discoverable by authenticated adult members."
+    },
+    "/users_private/{userId}": {
+      "schema": { "$ref": "#/entities/PrivateUserInfo" },
+      "description": "Owner-only PII including email and exact birthDate."
+    },
+    "/swipes/{swipeId}": {
+      "schema": { "$ref": "#/entities/Swipe" },
+      "description": "Like and pass decisions scoped to sender and recipient."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/Match" },
+      "description": "Mutual matches between two verified 18+ members."
+    },
+    "/recommendations/{recId}": {
+      "schema": { "$ref": "#/entities/Recommendation" },
+      "description": "Book, movie, and daily-life recommendations exchanged between members."
+    },
+    "/matches/{matchId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/MatchMessage" },
+      "description": "Direct conversation messages between matched participants."
+    }
+  }
+}

@@ -1,0 +1,277 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 260 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isCuratedProfileId(uid) {
+      return uid is string && uid.matches('^demo_(clara|julian|naomi|mateo|elena)$');
+    }
+
+    function targetProfileExists(uid) {
+      return isCuratedProfileId(uid) || exists(/databases/$(database)/documents/profiles/$(uid));
+    }
+
+    function isValidStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || (arr[0] is string && arr[0].size() >= 1 && arr[0].size() <= 120));
+    }
+
+    function isValidHabits(h) {
+      return h is map
+        && h.keys().hasAll(['sleepSchedule', 'coffeeOrTea', 'weekendVibe', 'socialBattery', 'cookingStyle', 'readingPace'])
+        && h.keys().hasOnly(['sleepSchedule', 'coffeeOrTea', 'weekendVibe', 'socialBattery', 'cookingStyle', 'readingPace'])
+        && h.sleepSchedule is string && h.sleepSchedule.size() >= 2 && h.sleepSchedule.size() <= 60
+        && h.coffeeOrTea is string && h.coffeeOrTea.size() >= 2 && h.coffeeOrTea.size() <= 60
+        && h.weekendVibe is string && h.weekendVibe.size() >= 2 && h.weekendVibe.size() <= 60
+        && h.socialBattery is string && h.socialBattery.size() >= 2 && h.socialBattery.size() <= 60
+        && h.cookingStyle is string && h.cookingStyle.size() >= 2 && h.cookingStyle.size() <= 60
+        && h.readingPace is string && h.readingPace.size() >= 2 && h.readingPace.size() <= 60;
+    }
+
+    function isValidIcebreakers(arr) {
+      return arr is list
+        && arr.size() >= 1
+        && arr.size() <= 6
+        && arr[0] is map
+        && arr[0].keys().hasAll(['questionId', 'question', 'answer'])
+        && arr[0].keys().hasOnly(['questionId', 'question', 'answer'])
+        && arr[0].questionId is string && arr[0].questionId.size() <= 64
+        && arr[0].question is string && arr[0].question.size() <= 200
+        && arr[0].answer is string && arr[0].answer.size() >= 2 && arr[0].answer.size() <= 300;
+    }
+
+    function isMatchParticipant(matchId) {
+      return exists(/databases/$(database)/documents/matches/$(matchId))
+        && (get(/databases/$(database)/documents/matches/$(matchId)).data.userA == request.auth.uid
+            || get(/databases/$(database)/documents/matches/$(matchId)).data.userB == request.auth.uid);
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidPublicProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'age', 'city', 'gender', 'lookingFor',
+          'bio', 'photoUrl', 'favoriteBooks', 'bookGenres', 'favoriteMovies',
+          'movieGenres', 'dailyHabits', 'icebreakers', 'isAdultConfirmed',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'age', 'city', 'gender', 'lookingFor',
+          'bio', 'photoUrl', 'favoriteBooks', 'bookGenres', 'favoriteMovies',
+          'movieGenres', 'dailyHabits', 'icebreakers', 'isAdultConfirmed',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 60
+        && data.age is int && data.age >= 18 && data.age <= 120
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 80
+        && data.gender in ['woman', 'man', 'non-binary', 'prefer-not-to-say']
+        && data.lookingFor in ['women', 'men', 'everyone']
+        && data.bio is string && data.bio.size() >= 10 && data.bio.size() <= 400
+        && data.photoUrl is string && data.photoUrl.size() <= 500
+        && isValidStringList(data.favoriteBooks, 10)
+        && isValidStringList(data.bookGenres, 8)
+        && isValidStringList(data.favoriteMovies, 10)
+        && isValidStringList(data.movieGenres, 8)
+        && isValidHabits(data.dailyHabits)
+        && isValidIcebreakers(data.icebreakers)
+        && data.isAdultConfirmed is bool && data.isAdultConfirmed == true
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateUserInfo(data) {
+      return data.keys().hasAll(['uid', 'email', 'birthDate', 'isAdultConfirmed', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'birthDate', 'isAdultConfirmed', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.birthDate is string && data.birthDate.size() == 10
+        && data.birthDate.matches('^(19[0-9]{2}|200[0-8])-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$')
+        && data.isAdultConfirmed is bool && data.isAdultConfirmed == true
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSwipe(data) {
+      return data.keys().hasAll(['fromUid', 'toUid', 'decision', 'compatibilityScore', 'createdAt'])
+        && data.keys().hasOnly(['fromUid', 'toUid', 'decision', 'compatibilityScore', 'createdAt'])
+        && isValidId(data.fromUid)
+        && data.fromUid == request.auth.uid
+        && isValidId(data.toUid)
+        && data.toUid != data.fromUid
+        && data.decision in ['like', 'pass']
+        && data.compatibilityScore is int && data.compatibilityScore >= 0 && data.compatibilityScore <= 100
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMatch(data) {
+      return data.keys().hasAll(['matchId', 'userA', 'userB', 'compatibilityScore', 'sharedHighlights', 'createdAt', 'lastMessageAt'])
+        && data.keys().hasOnly(['matchId', 'userA', 'userB', 'compatibilityScore', 'sharedHighlights', 'createdAt', 'lastMessageAt'])
+        && isValidId(data.matchId)
+        && isValidId(data.userA)
+        && isValidId(data.userB)
+        && data.userA != data.userB
+        && (data.userA == request.auth.uid || data.userB == request.auth.uid)
+        && data.compatibilityScore is int && data.compatibilityScore >= 0 && data.compatibilityScore <= 100
+        && isValidStringList(data.sharedHighlights, 12)
+        && data.createdAt is timestamp
+        && data.lastMessageAt is timestamp;
+    }
+
+    function isValidRecommendation(data) {
+      return data.keys().hasAll(['fromUid', 'toUid', 'category', 'title', 'creatorOrContext', 'note', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['fromUid', 'toUid', 'category', 'title', 'creatorOrContext', 'note', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.fromUid)
+        && isValidId(data.toUid)
+        && data.fromUid != data.toUid
+        && data.category in ['book', 'movie', 'daily_life']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.creatorOrContext is string && data.creatorOrContext.size() >= 1 && data.creatorOrContext.size() <= 120
+        && data.note is string && data.note.size() >= 1 && data.note.size() <= 400
+        && data.status in ['sent', 'saved', 'loved']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMatchMessage(data) {
+      return data.keys().hasAll(['senderId', 'text', 'contextTag', 'createdAt'])
+        && data.keys().hasOnly(['senderId', 'text', 'contextTag', 'createdAt'])
+        && isValidId(data.senderId)
+        && data.senderId == request.auth.uid
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 800
+        && data.contextTag is string && data.contextTag.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /profiles/{profileId} {
+      allow get: if isSignedIn() && isValidId(profileId) && (isOwner(profileId) || (existing().isAdultConfirmed == true && existing().age >= 18));
+      allow list: if isSignedIn() && existing().isAdultConfirmed == true && existing().age >= 18;
+      allow create: if isVerified() && isValidId(profileId) && profileId == request.auth.uid
+        && isValidPublicProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(profileId) && isOwner(profileId)
+        && isValidPublicProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'age', 'city', 'gender', 'lookingFor', 'bio', 'photoUrl',
+          'favoriteBooks', 'bookGenres', 'favoriteMovies', 'movieGenres',
+          'dailyHabits', 'icebreakers', 'isAdultConfirmed', 'updatedAt'
+        ]);
+      allow delete: if isOwner(profileId) && isValidId(profileId);
+    }
+
+    match /users_private/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerified() && isOwner(userId) && isValidId(userId)
+        && isValidPrivateUserInfo(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isOwner(userId) && isValidId(userId)
+        && isValidPrivateUserInfo(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'birthDate', 'isAdultConfirmed', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    match /swipes/{swipeId} {
+      allow get: if isSignedIn() && isValidId(swipeId) && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+      allow list: if isSignedIn() && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+      allow create: if isVerified() && isValidId(swipeId)
+        && isValidSwipe(incoming())
+        && incoming().createdAt == request.time
+        && targetProfileExists(incoming().toUid);
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(swipeId) && existing().fromUid == request.auth.uid;
+    }
+
+    match /matches/{matchId} {
+      allow get: if isSignedIn() && isValidId(matchId) && (existing().userA == request.auth.uid || existing().userB == request.auth.uid);
+      allow list: if isSignedIn() && (existing().userA == request.auth.uid || existing().userB == request.auth.uid);
+      allow create: if isVerified() && isValidId(matchId)
+        && isValidMatch(incoming())
+        && incoming().matchId == matchId
+        && incoming().createdAt == request.time
+        && incoming().lastMessageAt == request.time
+        && targetProfileExists(incoming().userA)
+        && targetProfileExists(incoming().userB);
+      allow update: if isVerified() && isValidId(matchId)
+        && isValidMatch(incoming())
+        && (existing().userA == request.auth.uid || existing().userB == request.auth.uid)
+        && incoming().matchId == existing().matchId
+        && incoming().userA == existing().userA
+        && incoming().userB == existing().userB
+        && incoming().createdAt == existing().createdAt
+        && incoming().lastMessageAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['lastMessageAt']);
+      allow delete: if isSignedIn() && isValidId(matchId) && (existing().userA == request.auth.uid || existing().userB == request.auth.uid);
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(matchId) && isValidId(messageId) && isMatchParticipant(matchId);
+        allow list: if isSignedIn() && isValidId(matchId) && isMatchParticipant(matchId);
+        allow create: if isVerified() && isValidId(matchId) && isValidId(messageId)
+          && isValidMatchMessage(incoming())
+          && incoming().createdAt == request.time
+          && isMatchParticipant(matchId);
+        allow update, delete: if false;
+      }
+    }
+
+    match /recommendations/{recId} {
+      allow get: if isSignedIn() && isValidId(recId) && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+      allow list: if isSignedIn() && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+      allow create: if isVerified() && isValidId(recId)
+        && isValidRecommendation(incoming())
+        && incoming().fromUid == request.auth.uid
+        && incoming().status == 'sent'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && targetProfileExists(incoming().toUid);
+      allow update: if isVerified() && isValidId(recId)
+        && isValidRecommendation(incoming())
+        && existing().toUid == request.auth.uid
+        && incoming().fromUid == existing().fromUid
+        && incoming().toUid == existing().toUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(recId) && existing().fromUid == request.auth.uid;
+    }
+  }
+}
